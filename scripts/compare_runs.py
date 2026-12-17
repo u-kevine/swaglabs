@@ -14,11 +14,20 @@ ERROR_LIMIT_PCT = 1.0
 MAX_GROWTH = 2.0
 
 
+def num(value):
+    try:
+        f = float(value)
+    except (TypeError, ValueError):
+        return None
+    return None if f != f else f
+
+
 def main() -> int:
     runs = []
     for arg in sys.argv[1:]:
         users, path = arg.split("=", 1)
-        stats = json.loads((pathlib.Path(path) / "statistics.json").read_text(encoding="utf-8"))
+        raw = json.loads((pathlib.Path(path) / "statistics.json").read_text(encoding="utf-8"))
+        stats = {k: {f: num(v) for f, v in s.items() if f != "transaction"} for k, s in raw.items()}
         runs.append((int(users), stats))
     if len(runs) < 2:
         sys.exit(__doc__)
@@ -41,9 +50,9 @@ def main() -> int:
     lines += ["", "| Users | Error rate (%) | Requests/s |", "|---:|---:|---:|"]
     for u, s in runs:
         req = [v for k, v in s.items() if k.startswith("R0")]
-        n = sum(v["sampleCount"] for v in req)
-        err = 100.0 * sum(v["errorCount"] for v in req) / n if n else 100.0
-        lines.append(f"| {u} | {err:.2f} | {sum(v['throughput'] for v in req):.1f} |")
+        n = sum(v["sampleCount"] or 0 for v in req)
+        err = 100.0 * sum(v["errorCount"] or 0 for v in req) / n if n else 100.0
+        lines.append(f"| {u} | {err:.2f} | {sum(v['throughput'] or 0 for v in req):.1f} |")
         if u <= 300 and err > ERROR_LIMIT_PCT:
             problems.append(f"error rate {err:.2f} % at {u} users")
 
