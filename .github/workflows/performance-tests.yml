@@ -12,7 +12,7 @@ on:
       profile:
         description: "Load profile"
         type: choice
-        options: [smoke, baseline, load150, load300, stress, endurance]
+        options: [smoke, baseline, load150, load300, stress, endurance, throughput]
         default: baseline
       target:
         description: "Target site (live = saucedemo.com, local = copy built in the runner)"
@@ -36,9 +36,9 @@ jobs:
         id: choose
         run: |
           PROFILE="${{ inputs.profile || 'smoke' }}"
-          TARGET="${{ inputs.target || 'live' }}"
-          if [[ "$PROFILE" =~ ^(load300|stress|endurance)$ && "$TARGET" == "live" ]]; then
-            echo "::notice::$PROFILE is a heavy profile, so it runs against the local copy instead of the live site."
+          TARGET="${{ inputs.target || 'local' }}"
+          if [[ "$PROFILE" != "smoke" && "$TARGET" == "live" ]]; then
+            echo "::notice::Only the smoke check may use the live site. Running $PROFILE against the local copy."
             TARGET=local
           fi
           echo "profile=$PROFILE" >> "$GITHUB_OUTPUT"
@@ -108,5 +108,8 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
-      - name: Check results against goals (95th percentile < 2 s, errors <= 1 %)
-        run: python3 scripts/check_results.py "$(cat results/LAST_RUN)/report" --summary "$GITHUB_STEP_SUMMARY"
+      - name: Check results against goals
+        run: |
+          FLAG=""
+          if [[ "${{ steps.choose.outputs.profile }}" == "throughput" ]]; then FLAG="--throughput-run"; fi
+          python3 scripts/check_results.py "$(cat results/LAST_RUN)/report" $FLAG --summary "$GITHUB_STEP_SUMMARY"
