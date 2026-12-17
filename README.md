@@ -26,7 +26,7 @@ reports/                                HTML reports for submission
 The tests target a local copy by default, so they don't load the shared public demo. In a separate folder:
 
 ```
-git clone https://github.com/u-kevine/swaglabs.git
+git clone https://github.com/saucelabs/sample-app-web.git
 npm ci
 npm run build
 npx vite preview --port 3000 --host 127.0.0.1
