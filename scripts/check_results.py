@@ -7,6 +7,9 @@ import sys
 P95_LIMIT_MS = 2000
 ERROR_LIMIT_PCT = 1.0
 THROUGHPUT_GOAL = 500.0
+EXPECTED_STEPS = ["T01_Open_Login_Page", "T02_Login_View_Products", "T03_Checkout_Complete",
+                  "R01_Login_Page_HTML", "R02_App_Script", "R03_Styles", "R04_Product_Image",
+                  "R05_Checkout_Complete_Image"]
 
 
 def num(value):
@@ -47,7 +50,12 @@ def main() -> int:
     timed = [(k, v["pct2ResTime"]) for k, v in tx.items() if v["pct2ResTime"] is not None]
     worst_label, worst = max(timed, key=lambda kv: kv[1], default=("-", None))
 
+    missing = [k for k in EXPECTED_STEPS if not (stats.get(k, {}).get("sampleCount") or 0)]
+
     goals = [
+        ("Every step of the journey ran", "all 8 steps have samples",
+         "missing: " + ", ".join(missing) if missing else "all present",
+         "FAIL" if missing else "PASS"),
         ("Response time: 95th percentile of every step", f"< {P95_LIMIT_MS} ms",
          f"{fmt(worst)} ms (slowest: {worst_label})",
          "PASS" if worst is not None and worst < P95_LIMIT_MS else "FAIL"),
