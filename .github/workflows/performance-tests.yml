@@ -99,16 +99,24 @@ jobs:
           chmod +x run-test.sh
           ./run-test.sh "${{ steps.choose.outputs.profile }}" "${{ steps.choose.outputs.target }}"
 
+      - name: Build combined report page
+        run: |
+          mkdir -p ci-report
+          cp -r "$(cat results/LAST_RUN)/report" "ci-report/${{ steps.choose.outputs.profile }}"
+          python3 scripts/build_index.py ci-report
+
       - name: Upload HTML report and results
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: perf-${{ steps.choose.outputs.profile }}-${{ steps.choose.outputs.target }}-run${{ github.run_number }}
-          path: results/
+          path: |
+            results/
+            ci-report/
           if-no-files-found: warn
           retention-days: 30
 
-      - name: Check results against goals
+      - name: Check results against requirements
         run: |
           FLAG=""
           if [[ "${{ steps.choose.outputs.profile }}" == "throughput" ]]; then FLAG="--throughput-run"; fi

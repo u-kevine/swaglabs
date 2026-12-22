@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
-# Usage: ./run-test.sh <smoke|baseline|load150|load300|stress|endurance|throughput> [local|live]
+# Usage: ./run-test.sh <smoke|baseline|load150|load300|stress|endurance|throughput> [local|live] [extra JMeter -J settings]
 set -euo pipefail
 
 PROFILE="${1:-smoke}"
 TARGET="${2:-local}"
+shift $(( $# < 2 ? $# : 2 ))
+EXTRA=("$@")
 
 case "$PROFILE" in
   smoke)      LOAD="-Jlight.users=1 -Jlight.rampup=1 -Jlight.duration=60 -Jmedium.users=0 -Jpeak.users=0 -Jstress.users=0 -Jendurance.users=0 -Jthroughput.users=0" ;;
@@ -12,7 +14,7 @@ case "$PROFILE" in
   load300)    LOAD="-Jlight.users=0 -Jmedium.users=0 -Jpeak.users=300 -Jstress.users=0 -Jendurance.users=0 -Jthroughput.users=0" ;;
   stress)     LOAD="-Jlight.users=0 -Jmedium.users=0 -Jpeak.users=0 -Jstress.users=500 -Jendurance.users=0 -Jthroughput.users=0" ;;
   endurance)  LOAD="-Jlight.users=0 -Jmedium.users=0 -Jpeak.users=0 -Jstress.users=0 -Jendurance.users=150 -Jthroughput.users=0" ;;
-  throughput) LOAD="-Jlight.users=0 -Jmedium.users=0 -Jpeak.users=0 -Jstress.users=0 -Jendurance.users=0 -Jthroughput.users=100 -Jthink.min=0 -Jthink.range=0" ;;
+  throughput) LOAD="-Jlight.users=0 -Jmedium.users=0 -Jpeak.users=0 -Jstress.users=0 -Jendurance.users=0 -Jthroughput.users=100 -Jthink.on=false -Jthink.min=0 -Jthink.range=0" ;;
   *) echo "Unknown profile '$PROFILE'. Use: smoke, baseline, load150, load300, stress, endurance, throughput"; exit 1 ;;
 esac
 
@@ -44,7 +46,7 @@ echo "Running '$PROFILE' against '$TARGET'. Results: $OUT"
 "$JMETER" -n \
   -t "$HERE/jmeter/SwagLabs_Performance.jmx" \
   -q "$HERE/jmeter/swaglabs.properties" \
-  $LOAD $SITE \
+  $LOAD $SITE "${EXTRA[@]}" \
   "-Jjmeter.reportgenerator.report_title=Swag Labs - $PROFILE ($TARGET)" \
   -l "$OUT/results.jtl" \
   -j "$OUT/jmeter.log" \

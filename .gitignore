@@ -2,3 +2,7 @@ results/
 *.jtl
 jmeter.log
 swaglabs-app/
+sample-app-web/
+ci-report/
+.vite/
+__pycache__/

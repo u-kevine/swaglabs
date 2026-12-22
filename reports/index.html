@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Swag Labs Performance Dashboard</title>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 14px; line-height: 1.43; color: #333; background: #fff; }
+a { color: #337ab7; text-decoration: none; } a:hover { text-decoration: underline; }
+.navbar { background: #f8f8f8; border-bottom: 1px solid #e7e7e7; height: 51px; display: flex; align-items: center; padding: 0 15px; }
+.navbar .brand { font-size: 18px; color: #777; }
+.sidebar { position: fixed; top: 51px; left: 0; bottom: 0; width: 250px; background: #f8f8f8; border-right: 1px solid #e7e7e7; overflow-y: auto; }
+.sidebar ul { list-style: none; margin: 0; padding: 0; }
+.sidebar li a { display: flex; justify-content: space-between; align-items: center; padding: 10px 15px; border-bottom: 1px solid #e7e7e7; color: #337ab7; }
+.sidebar li a:hover { background: #eee; text-decoration: none; }
+.sidebar .head { padding: 10px 15px; border-bottom: 1px solid #e7e7e7; color: #555; font-weight: bold; }
+.page { margin-left: 250px; padding: 20px 30px 40px; border-left: 1px solid #e7e7e7; min-height: calc(100vh - 51px); }
+.panel { border: 1px solid #ddd; border-radius: 4px; margin-bottom: 20px; background: #fff; box-shadow: 0 1px 1px rgba(0,0,0,.05); }
+.panel-heading { background: #f5f5f5; border-bottom: 1px solid #ddd; padding: 10px 15px; border-radius: 3px 3px 0 0; text-align: center; font-size: 16px; color: #333; }
+.panel-body { padding: 15px; }
+.info td { border: 1px solid #ddd; padding: 5px 8px; }
+.info td:first-child { width: 40%; }
+table { border-collapse: collapse; width: 100%; }
+.ts { font-size: 12px; border: 1px solid #cdcdcd; margin-bottom: 14px; }
+.ts th { background: #99bfe6; color: #000; border: 1px solid #cdcdcd; padding: 4px; font-weight: bold; }
+.ts td { border: 1px solid #cdcdcd; padding: 4px; text-align: right; }
+.ts td:first-child, .ts th:first-child { text-align: left; }
+.ts tbody tr:nth-child(odd) td { background: #ebf2fa; }
+.ts tbody tr:hover td { background: #d9d9d9; }
+.ts tr.total td { font-weight: bold; }
+.goals td { text-align: left; }
+.label { display: inline-block; padding: .2em .6em .3em; font-size: 75%; font-weight: bold; line-height: 1; color: #fff; border-radius: .25em; white-space: nowrap; }
+.label.ok { background: #5cb85c; } .label.bad { background: #d9534f; } .label.na { background: #777; }
+details.panel > summary { list-style: none; cursor: pointer; background: #f5f5f5; padding: 10px 15px; display: flex; align-items: center; gap: 12px; border-radius: 3px; }
+details.panel[open] > summary { border-bottom: 1px solid #ddd; border-radius: 3px 3px 0 0; }
+details.panel > summary::-webkit-details-marker { display: none; }
+details.panel > summary:hover { background: #ececec; }
+.caret { width: 0; height: 0; border-top: 5px solid transparent; border-bottom: 5px solid transparent; border-left: 6px solid #777; transition: transform .15s; }
+details[open] .caret { transform: rotate(90deg); }
+.name { font-size: 16px; font-weight: bold; min-width: 160px; }
+.desc { color: #777; flex: 1; }
+.nums { color: #555; font-size: 12px; }
+h4 { font-size: 14px; margin: 6px 0 8px; }
+.btn { display: inline-block; margin-top: 4px; padding: 6px 12px; font-size: 14px; color: #fff; background: #337ab7; border: 1px solid #2e6da4; border-radius: 4px; }
+.btn:hover { background: #286090; text-decoration: none; }
+.footer { font-size: 12px; color: #777; }
+@media (max-width: 800px) { .sidebar { display: none; } .page { margin-left: 0; } }
+</style></head>
+<body>
+<div class="navbar"><span class="brand">Swag Labs Performance Dashboard</span></div>
+<div class="sidebar"><div class="head">Test runs</div><ul><li><a href="#baseline">Baseline <span class="label ok">PASS</span></a></li><li><a href="#load150">Load (150 users) <span class="label ok">PASS</span></a></li><li><a href="#stress">Stress <span class="label ok">PASS</span></a></li><li><a href="#endurance">Endurance <span class="label ok">PASS</span></a></li><li><a href="#throughput">Throughput <span class="label bad">FAIL</span></a></li></ul></div>
+<div class="page">
+  <div class="panel">
+    <div class="panel-heading">Requirements</div>
+    <div class="panel-body"><table class="ts goals"><thead><tr><th>Requirement</th><th>Target</th><th>Result</th><th>Status</th></tr></thead><tbody><tr><td>Response time: under 2 seconds for all critical transactions</td><td>95th percentile &lt; 2000 ms in every run</td><td>slowest: Login and product search (product list) 277 ms (Throughput)</td><td><span class="label ok">PASS</span></td></tr><tr><td>Throughput: handle 500 requests per second</td><td>&gt;= 500 requests/s (throughput run)</td><td>432.9 requests/s</td><td><span class="label bad">FAIL</span></td></tr><tr><td>Error rate: no more than 1% of requests fail under maximum load</td><td>&lt;= 1% at the highest load run</td><td>0.00% in stress (0 of 213,790)</td><td><span class="label ok">PASS</span></td></tr><tr><td>Scalability: performance under increasing loads</td><td>gradual growth across 50 / 150 / 500 users</td><td>50 users: 33 req/s, 150 users: 98 req/s, 500 users: 239 req/s | 500 users: 0.48 requests/s per user, below 80% of 0.66 at the lowest load</td><td><span class="label bad">FAIL</span></td></tr></tbody></table></div>
+  </div>
+  <div class="panel">
+    <div class="panel-heading">Test and Report information</div>
+    <div class="panel-body"><table class="info">
+      <tr><td>Tool</td><td>Apache JMeter 5.6.3</td></tr>
+      <tr><td>Target</td><td>local copy of Swag Labs (http://127.0.0.1:3000)</td></tr>
+      <tr><td>Test runs</td><td>5: Baseline, Load (150 users), Stress, Endurance, Throughput</td></tr>
+      <tr><td>Requests sent</td><td>681,323</td></tr>
+      <tr><td>Failed requests</td><td>0</td></tr>
+      <tr><td>Generated</td><td>22 Dec 2026, 22:55</td></tr>
+    </table></div>
+  </div>
+  
+<details class="panel" id="baseline">
+  <summary>
+    <span class="caret"></span>
+    <span class="name">Baseline</span>
+    <span class="desc">50 users, 5 min: normal load</span>
+    <span class="nums">9,751 requests · 0.00% errors · slowest 95th 16 ms · 33.0 req/s</span>
+    <span class="label ok">PASS</span>
+  </summary>
+  <div class="panel-body">
+    <h4>Requirements checked in this run</h4>
+    <table class="ts goals"><thead><tr><th>Requirement</th><th>Target</th><th>Result</th><th>Status</th></tr></thead><tbody><tr><td>Response time: under 2 seconds for all critical transactions</td><td>95th percentile &lt; 2000 ms</td><td>slowest: Open home page (login page) 16 ms</td><td><span class="label ok">PASS</span></td></tr><tr><td>Throughput: handle 500 requests per second</td><td>&gt;= 500 requests/s</td><td>33.0 requests/s</td><td><span class="label na">NOT CHECKED (throughput run only)</span></td></tr><tr><td>Error rate: no more than 1% of requests fail under maximum load</td><td>&lt;= 1% of requests</td><td>0.00% (0 of 9,751)</td><td><span class="label ok">PASS</span></td></tr><tr><td>Scalability: performance under increasing loads</td><td>gradual growth across load levels</td><td>-</td><td><span class="label na">NOT CHECKED (compare_runs.py)</span></td></tr></tbody></table>
+    <h4>Critical transactions</h4>
+    <table class="ts"><thead><tr><th>Transaction</th><th>JMeter step</th><th>Samples</th><th>Avg (ms)</th><th>90th (ms)</th><th>95th (ms)</th><th>Max (ms)</th><th>Errors (%)</th></tr></thead><tbody><tr><td>Open home page (login page)</td><td>T01_Open_Login_Page</td><td>983</td><td>23</td><td>16</td><td>16</td><td>108</td><td>0.00</td></tr><tr><td>Login and product search (product list)</td><td>T02_Login_View_Products</td><td>977</td><td>5</td><td>1</td><td>1</td><td>59</td><td>0.00</td></tr><tr><td>Checkout</td><td>T03_Checkout_Complete</td><td>940</td><td>1</td><td>0</td><td>0</td><td>16</td><td>0.00</td></tr></tbody></table>
+    <h4>All requests</h4>
+    <table class="ts"><thead><tr><th>Request</th><th>Samples</th><th>Avg (ms)</th><th>95th (ms)</th><th>Max (ms)</th><th>Throughput (/s)</th><th>Errors (%)</th></tr></thead><tbody><tr><td>R01_Login_Page_HTML</td><td>983</td><td>2</td><td>0</td><td>32</td><td>3.29</td><td>0.00</td></tr><tr><td>R02_App_Script</td><td>983</td><td>19</td><td>15</td><td>96</td><td>3.29</td><td>0.00</td></tr><tr><td>R03_Styles</td><td>983</td><td>2</td><td>1</td><td>27</td><td>3.31</td><td>0.00</td></tr><tr><td>R04_Product_Image</td><td>5,862</td><td>1</td><td>0</td><td>25</td><td>19.83</td><td>0.00</td></tr><tr><td>R05_Checkout_Complete_Image</td><td>940</td><td>1</td><td>0</td><td>16</td><td>3.29</td><td>0.00</td></tr><tr class='total'><td>All requests</td><td>9,751</td><td></td><td></td><td></td><td>33.0</td><td>0.00</td></tr></tbody></table>
+    <a class="btn" href="baseline/index.html" target="_blank">Open full JMeter dashboard (charts)</a>
+  </div>
+</details>
+<details class="panel" id="load150">
+  <summary>
+    <span class="caret"></span>
+    <span class="name">Load (150 users)</span>
+    <span class="desc">150 users, 10 min: busy day</span>
+    <span class="nums">58,087 requests · 0.00% errors · slowest 95th 17 ms · 97.7 req/s</span>
+    <span class="label ok">PASS</span>
+  </summary>
+  <div class="panel-body">
+    <h4>Requirements checked in this run</h4>
+    <table class="ts goals"><thead><tr><th>Requirement</th><th>Target</th><th>Result</th><th>Status</th></tr></thead><tbody><tr><td>Response time: under 2 seconds for all critical transactions</td><td>95th percentile &lt; 2000 ms</td><td>slowest: Open home page (login page) 17 ms</td><td><span class="label ok">PASS</span></td></tr><tr><td>Throughput: handle 500 requests per second</td><td>&gt;= 500 requests/s</td><td>97.7 requests/s</td><td><span class="label na">NOT CHECKED (throughput run only)</span></td></tr><tr><td>Error rate: no more than 1% of requests fail under maximum load</td><td>&lt;= 1% of requests</td><td>0.00% (0 of 58,087)</td><td><span class="label ok">PASS</span></td></tr><tr><td>Scalability: performance under increasing loads</td><td>gradual growth across load levels</td><td>-</td><td><span class="label na">NOT CHECKED (compare_runs.py)</span></td></tr></tbody></table>
+    <h4>Critical transactions</h4>
+    <table class="ts"><thead><tr><th>Transaction</th><th>JMeter step</th><th>Samples</th><th>Avg (ms)</th><th>90th (ms)</th><th>95th (ms)</th><th>Max (ms)</th><th>Errors (%)</th></tr></thead><tbody><tr><td>Open home page (login page)</td><td>T01_Open_Login_Page</td><td>5,834</td><td>28</td><td>17</td><td>17</td><td>212</td><td>0.00</td></tr><tr><td>Login and product search (product list)</td><td>T02_Login_View_Products</td><td>5,812</td><td>6</td><td>1</td><td>1</td><td>95</td><td>0.00</td></tr><tr><td>Checkout</td><td>T03_Checkout_Complete</td><td>5,713</td><td>2</td><td>0</td><td>0</td><td>32</td><td>0.00</td></tr></tbody></table>
+    <h4>All requests</h4>
+    <table class="ts"><thead><tr><th>Request</th><th>Samples</th><th>Avg (ms)</th><th>95th (ms)</th><th>Max (ms)</th><th>Throughput (/s)</th><th>Errors (%)</th></tr></thead><tbody><tr><td>R01_Login_Page_HTML</td><td>5,834</td><td>2</td><td>0</td><td>53</td><td>9.77</td><td>0.00</td></tr><tr><td>R02_App_Script</td><td>5,834</td><td>24</td><td>15</td><td>166</td><td>9.77</td><td>0.00</td></tr><tr><td>R03_Styles</td><td>5,834</td><td>3</td><td>1</td><td>95</td><td>9.79</td><td>0.00</td></tr><tr><td>R04_Product_Image</td><td>34,872</td><td>1</td><td>0</td><td>38</td><td>58.65</td><td>0.00</td></tr><tr><td>R05_Checkout_Complete_Image</td><td>5,713</td><td>2</td><td>0</td><td>32</td><td>9.75</td><td>0.00</td></tr><tr class='total'><td>All requests</td><td>58,087</td><td></td><td></td><td></td><td>97.7</td><td>0.00</td></tr></tbody></table>
+    <a class="btn" href="load150/index.html" target="_blank">Open full JMeter dashboard (charts)</a>
+  </div>
+</details>
+<details class="panel" id="stress">
+  <summary>
+    <span class="caret"></span>
+    <span class="name">Stress</span>
+    <span class="desc">climbs to 500 users: maximum load</span>
+    <span class="nums">213,790 requests · 0.00% errors · slowest 95th 18 ms · 239.1 req/s</span>
+    <span class="label ok">PASS</span>
+  </summary>
+  <div class="panel-body">
+    <h4>Requirements checked in this run</h4>
+    <table class="ts goals"><thead><tr><th>Requirement</th><th>Target</th><th>Result</th><th>Status</th></tr></thead><tbody><tr><td>Response time: under 2 seconds for all critical transactions</td><td>95th percentile &lt; 2000 ms</td><td>slowest: Open home page (login page) 18 ms</td><td><span class="label ok">PASS</span></td></tr><tr><td>Throughput: handle 500 requests per second</td><td>&gt;= 500 requests/s</td><td>239.1 requests/s</td><td><span class="label na">NOT CHECKED (throughput run only)</span></td></tr><tr><td>Error rate: no more than 1% of requests fail under maximum load</td><td>&lt;= 1% of requests</td><td>0.00% (0 of 213,790)</td><td><span class="label ok">PASS</span></td></tr><tr><td>Scalability: performance under increasing loads</td><td>gradual growth across load levels</td><td>-</td><td><span class="label na">NOT CHECKED (compare_runs.py)</span></td></tr></tbody></table>
+    <h4>Critical transactions</h4>
+    <table class="ts"><thead><tr><th>Transaction</th><th>JMeter step</th><th>Samples</th><th>Avg (ms)</th><th>90th (ms)</th><th>95th (ms)</th><th>Max (ms)</th><th>Errors (%)</th></tr></thead><tbody><tr><td>Open home page (login page)</td><td>T01_Open_Login_Page</td><td>21,464</td><td>74</td><td>18</td><td>18</td><td>605</td><td>0.00</td></tr><tr><td>Login and product search (product list)</td><td>T02_Login_View_Products</td><td>21,394</td><td>24</td><td>1</td><td>1</td><td>395</td><td>0.00</td></tr><tr><td>Checkout</td><td>T03_Checkout_Complete</td><td>21,032</td><td>6</td><td>0</td><td>0</td><td>131</td><td>0.00</td></tr></tbody></table>
+    <h4>All requests</h4>
+    <table class="ts"><thead><tr><th>Request</th><th>Samples</th><th>Avg (ms)</th><th>95th (ms)</th><th>Max (ms)</th><th>Throughput (/s)</th><th>Errors (%)</th></tr></thead><tbody><tr><td>R01_Login_Page_HTML</td><td>21,465</td><td>10</td><td>0</td><td>233</td><td>23.91</td><td>0.00</td></tr><tr><td>R02_App_Script</td><td>21,465</td><td>56</td><td>16</td><td>467</td><td>23.92</td><td>0.00</td></tr><tr><td>R03_Styles</td><td>21,464</td><td>8</td><td>1</td><td>151</td><td>23.96</td><td>0.00</td></tr><tr><td>R04_Product_Image</td><td>128,364</td><td>4</td><td>0</td><td>134</td><td>143.53</td><td>0.00</td></tr><tr><td>R05_Checkout_Complete_Image</td><td>21,032</td><td>6</td><td>0</td><td>131</td><td>23.78</td><td>0.00</td></tr><tr class='total'><td>All requests</td><td>213,790</td><td></td><td></td><td></td><td>239.1</td><td>0.00</td></tr></tbody></table>
+    <a class="btn" href="stress/index.html" target="_blank">Open full JMeter dashboard (charts)</a>
+  </div>
+</details>
+<details class="panel" id="endurance">
+  <summary>
+    <span class="caret"></span>
+    <span class="name">Endurance</span>
+    <span class="desc">150 users, 60 min: sustained load</span>
+    <span class="nums">378,868 requests · 0.00% errors · slowest 95th 17 ms · 105.4 req/s</span>
+    <span class="label ok">PASS</span>
+  </summary>
+  <div class="panel-body">
+    <h4>Requirements checked in this run</h4>
+    <table class="ts goals"><thead><tr><th>Requirement</th><th>Target</th><th>Result</th><th>Status</th></tr></thead><tbody><tr><td>Response time: under 2 seconds for all critical transactions</td><td>95th percentile &lt; 2000 ms</td><td>slowest: Open home page (login page) 17 ms</td><td><span class="label ok">PASS</span></td></tr><tr><td>Throughput: handle 500 requests per second</td><td>&gt;= 500 requests/s</td><td>105.4 requests/s</td><td><span class="label na">NOT CHECKED (throughput run only)</span></td></tr><tr><td>Error rate: no more than 1% of requests fail under maximum load</td><td>&lt;= 1% of requests</td><td>0.00% (0 of 378,868)</td><td><span class="label ok">PASS</span></td></tr><tr><td>Scalability: performance under increasing loads</td><td>gradual growth across load levels</td><td>-</td><td><span class="label na">NOT CHECKED (compare_runs.py)</span></td></tr></tbody></table>
+    <h4>Critical transactions</h4>
+    <table class="ts"><thead><tr><th>Transaction</th><th>JMeter step</th><th>Samples</th><th>Avg (ms)</th><th>90th (ms)</th><th>95th (ms)</th><th>Max (ms)</th><th>Errors (%)</th></tr></thead><tbody><tr><td>Open home page (login page)</td><td>T01_Open_Login_Page</td><td>37,913</td><td>27</td><td>17</td><td>17</td><td>201</td><td>0.00</td></tr><tr><td>Login and product search (product list)</td><td>T02_Login_View_Products</td><td>37,891</td><td>5</td><td>1</td><td>1</td><td>92</td><td>0.00</td></tr><tr><td>Checkout</td><td>T03_Checkout_Complete</td><td>37,783</td><td>2</td><td>0</td><td>0</td><td>43</td><td>0.00</td></tr></tbody></table>
+    <h4>All requests</h4>
+    <table class="ts"><thead><tr><th>Request</th><th>Samples</th><th>Avg (ms)</th><th>95th (ms)</th><th>Max (ms)</th><th>Throughput (/s)</th><th>Errors (%)</th></tr></thead><tbody><tr><td>R01_Login_Page_HTML</td><td>37,913</td><td>2</td><td>0</td><td>72</td><td>10.54</td><td>0.00</td></tr><tr><td>R02_App_Script</td><td>37,913</td><td>23</td><td>15</td><td>188</td><td>10.54</td><td>0.00</td></tr><tr><td>R03_Styles</td><td>37,913</td><td>2</td><td>1</td><td>46</td><td>10.54</td><td>0.00</td></tr><tr><td>R04_Product_Image</td><td>227,346</td><td>1</td><td>0</td><td>41</td><td>63.25</td><td>0.00</td></tr><tr><td>R05_Checkout_Complete_Image</td><td>37,783</td><td>2</td><td>0</td><td>43</td><td>10.53</td><td>0.00</td></tr><tr class='total'><td>All requests</td><td>378,868</td><td></td><td></td><td></td><td>105.4</td><td>0.00</td></tr></tbody></table>
+    <a class="btn" href="endurance/index.html" target="_blank">Open full JMeter dashboard (charts)</a>
+  </div>
+</details>
+<details class="panel" id="throughput">
+  <summary>
+    <span class="caret"></span>
+    <span class="name">Throughput</span>
+    <span class="desc">100 users, no pauses: 500 requests/s target</span>
+    <span class="nums">20,827 requests · 0.00% errors · slowest 95th 277 ms · 432.9 req/s</span>
+    <span class="label bad">FAIL</span>
+  </summary>
+  <div class="panel-body">
+    <h4>Requirements checked in this run</h4>
+    <table class="ts goals"><thead><tr><th>Requirement</th><th>Target</th><th>Result</th><th>Status</th></tr></thead><tbody><tr><td>Response time: under 2 seconds for all critical transactions</td><td>95th percentile &lt; 2000 ms</td><td>slowest: Login and product search (product list) 277 ms</td><td><span class="label ok">PASS</span></td></tr><tr><td>Throughput: handle 500 requests per second</td><td>&gt;= 500 requests/s</td><td>432.9 requests/s</td><td><span class="label bad">FAIL</span></td></tr><tr><td>Error rate: no more than 1% of requests fail under maximum load</td><td>&lt;= 1% of requests</td><td>0.00% (0 of 20,827)</td><td><span class="label ok">PASS</span></td></tr><tr><td>Scalability: performance under increasing loads</td><td>gradual growth across load levels</td><td>-</td><td><span class="label na">NOT CHECKED (compare_runs.py)</span></td></tr></tbody></table>
+    <h4>Critical transactions</h4>
+    <table class="ts"><thead><tr><th>Transaction</th><th>JMeter step</th><th>Samples</th><th>Avg (ms)</th><th>90th (ms)</th><th>95th (ms)</th><th>Max (ms)</th><th>Errors (%)</th></tr></thead><tbody><tr><td>Open home page (login page)</td><td>T01_Open_Login_Page</td><td>2,088</td><td>1,411</td><td>199</td><td>202</td><td>1,966</td><td>0.00</td></tr><tr><td>Login and product search (product list)</td><td>T02_Login_View_Products</td><td>2,054</td><td>578</td><td>274</td><td>277</td><td>873</td><td>0.00</td></tr><tr><td>Checkout</td><td>T03_Checkout_Complete</td><td>2,047</td><td>97</td><td>42</td><td>44</td><td>256</td><td>0.00</td></tr></tbody></table>
+    <h4>All requests</h4>
+    <table class="ts"><thead><tr><th>Request</th><th>Samples</th><th>Avg (ms)</th><th>95th (ms)</th><th>Max (ms)</th><th>Throughput (/s)</th><th>Errors (%)</th></tr></thead><tbody><tr><td>R01_Login_Page_HTML</td><td>2,144</td><td>255</td><td>33</td><td>453</td><td>42.80</td><td>0.00</td></tr><tr><td>R02_App_Script</td><td>2,137</td><td>974</td><td>100</td><td>1,431</td><td>42.44</td><td>0.00</td></tr><tr><td>R03_Styles</td><td>2,088</td><td>179</td><td>68</td><td>365</td><td>43.74</td><td>0.00</td></tr><tr><td>R04_Product_Image</td><td>12,411</td><td>96</td><td>41</td><td>266</td><td>260.59</td><td>0.00</td></tr><tr><td>R05_Checkout_Complete_Image</td><td>2,047</td><td>97</td><td>44</td><td>256</td><td>43.30</td><td>0.00</td></tr><tr class='total'><td>All requests</td><td>20,827</td><td></td><td></td><td></td><td>432.9</td><td>0.00</td></tr></tbody></table>
+    <a class="btn" href="throughput/index.html" target="_blank">Open full JMeter dashboard (charts)</a>
+  </div>
+</details>
+  <p class="footer">Critical transactions: open home page, login and product search (product list), checkout.
+  Sorting the product list, product details and add to cart run inside the browser and send no request to the server,
+  so there is nothing to time for them; their code is delivered and checked in "Open home page".
+  Each run's full JMeter dashboard opens in a new tab.</p>
+</div>
+<script>
+document.querySelectorAll('.sidebar a').forEach(function (a) {
+  a.addEventListener('click', function () {
+    var d = document.querySelector(a.getAttribute('href'));
+    if (d) d.open = true;
+  });
+});
+</script>
+</body></html>
