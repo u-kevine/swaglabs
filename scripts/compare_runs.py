@@ -1,15 +1,17 @@
-"""Checks one JMeter HTML Dashboard against the performance goals."""
-import argparse
+"""Checks scalability across load levels.
+
+Usage: python scripts/compare_runs.py 50=<report dir> 150=<report dir> 300=<report dir> [500=<report dir>]
+
+Scalability passes when, from one load level to the next, every step's 95th percentile
+at most doubles, and every level up to 300 users stays under 2000 ms with errors <= 1 %.
+"""
 import json
 import pathlib
 import sys
 
 P95_LIMIT_MS = 2000
 ERROR_LIMIT_PCT = 1.0
-THROUGHPUT_GOAL = 500.0
-EXPECTED_STEPS = ["T01_Open_Login_Page", "T02_Login_View_Products", "T03_Checkout_Complete",
-                  "R01_Login_Page_HTML", "R02_App_Script", "R03_Styles", "R04_Product_Image",
-                  "R05_Checkout_Complete_Image"]
+MAX_GROWTH = 2.0
 
 
 def num(value):
@@ -20,70 +22,44 @@ def num(value):
     return None if f != f else f
 
 
-def fmt(value, digits=0):
-    return "-" if value is None else f"{value:.{digits}f}"
-
-
-def load(report_dir):
-    f = pathlib.Path(report_dir) / "statistics.json"
-    if not f.exists():
-        sys.exit(f"No statistics.json in {report_dir}")
-    raw = json.loads(f.read_text(encoding="utf-8"))
-    return {label: {k: (v if k == "transaction" else num(v)) for k, v in s.items()} for label, s in raw.items()}
-
-
 def main() -> int:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("report_dir")
-    ap.add_argument("--throughput-run", action="store_true",
-                    help="this run is the throughput test, so check the 500 requests/s goal")
-    ap.add_argument("--summary", help="markdown file to append the result to")
-    a = ap.parse_args()
-    stats = load(a.report_dir)
+    runs = []
+    for arg in sys.argv[1:]:
+        users, path = arg.split("=", 1)
+        raw = json.loads((pathlib.Path(path) / "statistics.json").read_text(encoding="utf-8"))
+        stats = {k: {f: num(v) for f, v in s.items() if f != "transaction"} for k, s in raw.items()}
+        runs.append((int(users), stats))
+    if len(runs) < 2:
+        sys.exit(__doc__)
+    runs.sort(key=lambda r: r[0])
 
-    tx = {k: v for k, v in stats.items() if k.startswith("T0")}
-    req = {k: v for k, v in stats.items() if k.startswith("R0")}
-    req_count = sum(v["sampleCount"] or 0 for v in req.values())
-    req_errors = sum(v["errorCount"] or 0 for v in req.values())
-    error_pct = 100.0 * req_errors / req_count if req_count else 100.0
-    req_per_s = sum(v["throughput"] or 0 for v in req.values())
-    timed = [(k, v["pct2ResTime"]) for k, v in tx.items() if v["pct2ResTime"] is not None]
-    worst_label, worst = max(timed, key=lambda kv: kv[1], default=("-", None))
+    steps = sorted({k for _, s in runs for k in s if k.startswith("T0")})
+    problems = []
+    lines = ["| Step | " + " | ".join(f"{u} users 95th (ms)" for u, _ in runs) + " |",
+             "|---|" + "---:|" * len(runs)]
+    for step in steps:
+        vals = [s.get(step, {}).get("pct2ResTime") for _, s in runs]
+        lines.append(f"| {step} | " + " | ".join("-" if v is None else f"{v:.0f}" for v in vals) + " |")
+        for (u1, _), (u2, _), v1, v2 in zip(runs, runs[1:], vals, vals[1:]):
+            if v1 and v2 and v2 > MAX_GROWTH * v1:
+                problems.append(f"{step}: 95th grew {v2 / v1:.1f}x from {u1} to {u2} users")
+        for (u, _), v in zip(runs, vals):
+            if u <= 300 and v is not None and v >= P95_LIMIT_MS:
+                problems.append(f"{step}: 95th is {v:.0f} ms at {u} users")
 
-    missing = [k for k in EXPECTED_STEPS if not (stats.get(k, {}).get("sampleCount") or 0)]
+    lines += ["", "| Users | Error rate (%) | Requests/s |", "|---:|---:|---:|"]
+    for u, s in runs:
+        req = [v for k, v in s.items() if k.startswith("R0")]
+        n = sum(v["sampleCount"] or 0 for v in req)
+        err = 100.0 * sum(v["errorCount"] or 0 for v in req) / n if n else 100.0
+        lines.append(f"| {u} | {err:.2f} | {sum(v['throughput'] or 0 for v in req):.1f} |")
+        if u <= 300 and err > ERROR_LIMIT_PCT:
+            problems.append(f"error rate {err:.2f} % at {u} users")
 
-    goals = [
-        ("Every step of the journey ran", "all 8 steps have samples",
-         "missing: " + ", ".join(missing) if missing else "all present",
-         "FAIL" if missing else "PASS"),
-        ("Response time: 95th percentile of every step", f"< {P95_LIMIT_MS} ms",
-         f"{fmt(worst)} ms (slowest: {worst_label})",
-         "PASS" if worst is not None and worst < P95_LIMIT_MS else "FAIL"),
-        ("Error rate (all requests)", f"<= {ERROR_LIMIT_PCT} %", f"{error_pct:.2f} %",
-         "PASS" if req_count and error_pct <= ERROR_LIMIT_PCT else "FAIL"),
-        ("Throughput (all requests)", f">= {THROUGHPUT_GOAL:.0f} req/s", f"{req_per_s:.1f} req/s",
-         ("PASS" if req_per_s >= THROUGHPUT_GOAL else "FAIL") if a.throughput_run else "NOT CHECKED (use the throughput run)"),
-        ("Scalability (50 -> 150 -> 300 users)", "gradual growth", "-",
-         "NOT CHECKED (use scripts/compare_runs.py)"),
-    ]
-
-    lines = ["| Step | Samples | Avg (ms) | 90th (ms) | 95th (ms) | Throughput (/s) | Errors (%) |",
-             "|---|---:|---:|---:|---:|---:|---:|"]
-    for k in sorted(tx) + sorted(req):
-        s = stats[k]
-        lines.append(f"| {k} | {fmt(s['sampleCount'])} | {fmt(s['meanResTime'])} | {fmt(s['pct1ResTime'])} | "
-                     f"{fmt(s['pct2ResTime'])} | {fmt(s['throughput'], 2)} | {fmt(s['errorPct'], 2)} |")
-    lines += ["", "| Goal | Target | Result | Status |", "|---|---|---|---|"]
-    lines += [f"| {g} | {t} | {r} | {st} |" for g, t, r, st in goals]
-
-    failed = [g for g, _, _, st in goals if st == "FAIL"]
-    verdict = ("Goals missed: " + "; ".join(failed)) if failed else "Every goal checked in this run passed."
-    text = "\n".join(lines) + "\n\n" + verdict + "\n"
-    print(text)
-    if a.summary:
-        with open(a.summary, "a", encoding="utf-8") as fh:
-            fh.write("## Performance results\n\n" + text)
-    return 1 if failed else 0
+    print("\n".join(lines))
+    print()
+    print("Scalability: PASS" if not problems else "Scalability: FAIL\n- " + "\n- ".join(problems))
+    return 1 if problems else 0
 
 
 if __name__ == "__main__":
